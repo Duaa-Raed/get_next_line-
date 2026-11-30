@@ -1,69 +1,59 @@
-This project has been created as part of the 42 curriculum by dalinein.
-
-ft_printf
-Description
-
-ft_printf() is a reimplementation of the C printf() function. It writes the formatted output to the standard output and returns the number of characters printed, or -1 if a write() fails.
-
-Supported conversions:
-
-Conversion	Prints
-%c	a single character
-%s	a string ((null) if the pointer is NULL)
-%p	a pointer in hexadecimal, prefixed by 0x ((nil) for NULL)
-%d, %i	a signed decimal integer
-%u	an unsigned decimal integer
-%x, %X	an unsigned integer in lowercase / uppercase hexadecimal
-%%	a percent sign
-
-The project is built as a static library, libftprintf.a.
-
-Instructions
-
-Build the library:
-
-make
-
-Other rules: make clean (remove the object files), make fclean (also remove the library), make re (rebuild from scratch).
-
-Use it in a program:
-
-c
-#include "ft_printf.h"
-
-int	main(void)
-{
-	int	n;
-
-	n = ft_printf("Hello %s, you are %d years old (0x%x)\n", "Sara", 25, 255);
-	ft_printf("%d characters were printed\n", n);
-	return (0);
-}
-cc main.c -I. -L. -lftprintf -o test
-
-Source files are in printf_src/ and the header ft_printf.h is at the root of the repository.
-
-Algorithm
-
-ft_printf() makes a single pass over the format string with a va_list:
-
-A normal character is written directly with write().
-When a % is found, the next character is given to ft_handle_format(), which picks the right function for the conversion and reads the matching argument with va_arg. The va_list is passed by pointer, so each argument is consumed exactly once.
-Every function returns the number of characters it printed, or -1 on error. ft_printf() adds the counts, and stops immediately and returns -1 as soon as one call fails.
-
-Number printing is recursive: to print n in a base, the function first prints n / base (the more significant digits) and then the last digit, n % base. This prints the digits in the right order without a buffer or any dynamic allocation. The same function structure is used for decimal (%d, %i, %u) and hexadecimal (%x, %X, %p). For %d, the value is converted to long long first so that INT_MIN can be negated safely.
-
-Why this approach:
-
-No malloc, so no memory to free and no leak is possible.
-Each conversion lives in its own small function, which keeps the code short and easy to test.
-Passing errors up through the return values makes the function behave like the real printf() when write() fails.
-Trade-off: one write() call per character is slower than filling a buffer and writing once, but it keeps the code simple and the output order always correct.
-Resources
-man 3 printf, man 3 stdarg, man 2 write
-The 42 subject for ft_printf
-How AI was used
-
+*This project has been created as part of the 42 curriculum by dalinein.*
+ 
+# get_next_line
+ 
+## Description
+ 
+`get_next_line()` is a C function that returns one line at a time from a file descriptor.
+ 
+```c
+char	*get_next_line(int fd);
+```
+ 
+Calling it repeatedly reads a file, or the standard input, line by line. The goal of the project is to learn how **static variables** work, while managing buffered reading and dynamic memory.
+ 
+- It returns the next line, including the terminating `\n`. The only exception is the last line of an input that does not end with `\n`.
+- It returns `NULL` when there is nothing left to read, or when an error occurs.
+- The caller must `free()` every returned line.
+## Instructions
+ 
+Compile the source files together with your own program (`main.c`). `BUFFER_SIZE` is the number of bytes requested by each `read()` call.
+ 
+```bash
+# with a chosen buffer size
+cc -Wall -Wextra -Werror -D BUFFER_SIZE=42 get_next_line.c get_next_line_utils.c main.c -o gnl
+ 
+# without the flag (the default value, 42, is used)
+cc -Wall -Wextra -Werror get_next_line.c get_next_line_utils.c main.c -o gnl
+```
+ 
+## Algorithm
+ 
+### The problem
+ 
+`read()` works with blocks of bytes, not with lines. One call may return only part of a line, or the end of one line together with the beginning of the next ones. The extra bytes cannot be read again (`lseek` is forbidden), so they must be kept between calls.
+ 
+### The idea
+ 
+A `static char *storage` inside `get_next_line()` holds the bytes that were read but not returned yet. Unlike a normal local variable, it keeps its value after the function returns.
+ 
+Each call goes through three steps:
+ 
+1. **Fill (`fill_storage`)**: while `storage` contains no `\n`, read up to `BUFFER_SIZE` bytes into a temporary buffer, add a `\0`, and append it to `storage` with `ft_strjoin`, which also frees the old string. The loop stops when a `\n` is found or when `read()` returns 0 (end of input). If a line is already stored, nothing is read.
+2. **Extract (`cut_line`)**: allocate and copy everything from the start of `storage` up to and including the first `\n`, or up to the end if there is none. This is the returned line.
+3. **Clean (`clean_stash`)**: copy what comes after that `\n` into a new string (using `copy_string`) and free the old one. If nothing remains, `storage` becomes `NULL`.
+### Why this approach
+ 
+- **It reads only what is needed:** reading stops as soon as a complete line is available, instead of loading the whole file first.
+- **It works with any line length:** `storage` grows as needed.
+- **It works with files and standard input:** it relies only on sequential `read()` calls.
+- **It is easy to follow:** each step has its own function.
+**Trade-off:** every append copies the whole `storage` and searches it again for `\n`. With a very small `BUFFER_SIZE` and a very long line, the running time grows quadratically. A linked list or a buffer that doubles its capacity would reduce the copying, but would make the code more complex.
+ 
+## Resources
+ 
+- `man 2 read`, `man 3 malloc`, `man 2 open`
+- The 42 subject for get_next_line
 ### How AI was used
-
-AI  was used only as a learning and debugging assistant. It helped me break down functions into smaller parts, understand the requirements and responsibilities of each function, and debug the project by tracing and identifying errors. No code was written by AI; all code was implemented by me.
+ 
+- **Understanding the project:** AI was used to explain the flow of the function, in particular `fill_storage()` and `get_next_line()`, where help with these two functions was requested.
