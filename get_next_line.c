@@ -64,30 +64,35 @@ static char	*copy_string(char *storage, int i)
 	return (string);
 }
 
-static char	*clean_stash(char *storage)
-{
-	char	*string;
-	int		i;
 
-	if (!storage)
-		return (NULL);
-	i = 0;
-	while (storage[i] && storage[i] != '\n')
-		i++;
-	if (!storage[i] || !storage[i + 1])
-	{
-		free(storage);
-		return (NULL);
-	}
-	string = copy_string(storage, i + 1);
-	free(storage);
-	return (string);
+static char *clean_stash(char *storage, int *error)
+{
+    char    *string;
+    int     i;
+
+    *error = 0;
+    if (!storage)
+        return (NULL);
+    i = 0;
+    while (storage[i] && storage[i] != '\n')
+        i++;
+    if (!storage[i] || !storage[i + 1])
+    {
+        free(storage);
+        return (NULL);
+    }
+    string = copy_string(storage, i + 1);
+    free(storage);
+    if (!string)
+        *error = 1;
+    return (string);
 }
 
 char	*get_next_line(int fd)
 {
 	static char	*storage;
 	char		*line;
+	int			error;
 
 	if (fd < 0 || BUFFER_SIZE <= 0)
 		return (NULL);
@@ -101,6 +106,11 @@ char	*get_next_line(int fd)
 		storage = NULL;
 		return (NULL);
 	}
-	storage = clean_stash(storage);
+	storage = clean_stash(storage, &error);
+	if (error)
+	{
+		free(line);
+		return (NULL);
+	}
 	return (line);
 }
